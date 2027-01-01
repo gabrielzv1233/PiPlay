@@ -1,0 +1,90 @@
+#!/usr/bin/python3
+
+import dbus
+import subprocess
+import sys
+
+actions = {
+    "toggle": "PlayPause",
+    "play-pause": "PlayPause",
+    "play": "Play",
+    "pause": "Pause",
+    "next": "Next",
+    "previous": "Previous",
+    "prev": "Previous"
+}
+
+action = sys.argv[1] if len(sys.argv) > 1 else "toggle"
+
+if action not in actions:
+    sys.exit("Usage: mediactl [toggle|play|pause|next|previous]")
+
+method = actions[action]
+bus = dbus.SystemBus()
+
+def active(service):
+    return subprocess.run(
+        ["systemctl", "is-active", "--quiet", service]
+    ).returncode == 0
+
+try:
+    if active("shairport-sync"):
+        player = dbus.Interface(
+            bus.get_object(
+                "org.gnome.ShairportSync",
+                "/org/gnome/ShairportSync"
+            ),
+            "org.gnome.ShairportSync.RemoteControl"
+        )
+
+        getattr(player, method)()
+        print(f"AirPlay: {method}")
+
+    elif active("bluealsa-aplay"):
+        manager = dbus.Interface(
+            bus.get_object("org.bluez", "/"),
+            "org.freedesktop.DBus.ObjectManager"
+        )
+
+        objects = manager.GetManagedObjects()
+
+        players = [
+            (path, interfaces["org.bluez.MediaPlayer1"])
+            for path, interfaces in objects.items()
+            if "org.bluez.MediaPlayer1" in interfaces
+            and objects.get(
+                path.rsplit("/", 1)[0], {}
+            ).get("org.bluez.Device1", {}).get("Connected")
+        ]
+
+        if not players:
+            sys.exit("No connected Bluetooth media player.")
+
+        path, properties = next(
+            (
+                item for item in players
+                if item[1].get("Status") == "playing"
+            ),
+            players[0]
+        )
+
+        player = dbus.Interface(
+            bus.get_object("org.bluez", path),
+            "org.bluez.MediaPlayer1"
+        )
+
+        if method == "PlayPause":
+            method = (
+                "Pause"
+                if properties.get("Status") == "playing"
+                else "Play"
+            )
+
+        getattr(player, method)()
+        print(f"Bluetooth: {method}")
+
+    else:
+        sys.exit("No active audio source.")
+
+except dbus.DBusException as error:
+    sys.exit(str(error))

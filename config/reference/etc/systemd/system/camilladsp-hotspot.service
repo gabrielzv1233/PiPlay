@@ -1,0 +1,15 @@
+[Unit]
+Description=CamillaDSP Concurrent Wi-Fi Hotspot
+Wants=NetworkManager.service sys-subsystem-net-devices-wlan0.device
+After=NetworkManager.service sys-subsystem-net-devices-wlan0.device
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/camilladsp-hotspot.sh
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

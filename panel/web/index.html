@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101012">
+<title>CamillaDSP</title>
+<style>
+
+:root {
+    color-scheme: dark;
+    --background: #101012;
+    --group: #202023;
+    --line: #343438;
+    --muted: #a1a1aa;
+    --text: #f5f5f7;
+    --blue: #409cff;
+    --red: #ff6961;
+    --green: #30d158;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--text); font: 16px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+main { width: 100%; max-width: 440px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+button, a { font: inherit; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+button:disabled { opacity: .35; cursor: default; }
+.transport button[aria-busy="true"]:disabled { opacity: 1; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; }
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; vertical-align: middle; }
+[hidden] { display: none !important; }
+.group { background: var(--group); border-radius: 12px; overflow: hidden; margin: 0 0 12px; }
+.receiver { padding: 16px 16px 0; }
+.source-status { text-align: center; font-size: 13px; color: var(--muted); min-height: 19px; margin: 0 0 12px; }
+.source-status.error, .error-text { color: var(--red); }
+.source-switch { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: 216px; max-width: 100%; margin: auto; padding: 3px; border-radius: 9px; background: #151517; isolation: isolate; }
+.thumb { position: absolute; inset: 3px auto 3px 3px; width: calc(50% - 3px); border-radius: 6px; background: #414146; z-index: -1; transition: transform .2s ease; }
+.source-switch[data-mode=bluetooth] .thumb { transform: translateX(100%); }
+.source-switch[data-mode=unknown] .thumb { opacity: 0; }
+.source-switch button { height: 40px; display: grid; place-items: center; color: var(--muted); }
+.source-switch button[aria-pressed=true] { color: #fff; opacity: 1; }
+.source-switch svg { width: 24px; height: 24px; }
+.transport { display: flex; align-items: center; justify-content: center; gap: 25px; margin: 14px -16px 0; padding: 7px 16px; border-top: 1px solid var(--line); }
+.transport button { width: 52px; height: 48px; display: grid; place-items: center; }
+.transport svg { fill: currentColor; stroke: none; width: 24px; height: 24px; }
+.transport .play svg { width: 29px; height: 29px; }
+.transport button:active:not(:disabled) { opacity: .6; transform: scale(.96); }
+.row { display: flex; align-items: center; gap: 12px; min-height: 53px; padding: 0 14px; width: 100%; text-align: left; position: relative; }
+.row + .row:before, .row + details:before { content: ''; position: absolute; left: 48px; right: 0; top: 0; height: 1px; background: var(--line); }
+.row .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .value { font-size: 13px; color: var(--muted); text-align: right; flex-shrink: 0; }
+.row .leading { color: #b0b0b7; width: 20px; height: 20px; }
+.row .trailing { color: #77777e; width: 15px; height: 15px; }
+.row .info { color: var(--blue); width: 20px; height: 20px; }
+.row.action { color: var(--blue); }
+.row.danger { color: var(--red); }
+button.row:active, a.row:active, summary.row:active { background: #ffffff08; }
+.device-row .label { display: contents; }
+.device-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.device-row .sub { font-size: 13px; color: var(--muted); font-weight: 400; white-space: nowrap; }
+.device-row .sub.connected { color: var(--blue); }
+.message { margin: 0 2px 10px; text-align: center; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.message:empty { display: none; }
+.message.error { color: var(--red); }
+.detail-heading { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; margin: 0 0 16px; }
+.detail-heading h1 { font-size: 17px; margin: 0; font-weight: 600; }
+.back { position: absolute; left: 0; color: var(--blue); display: flex; align-items: center; gap: 4px; min-height: 44px; }
+.back svg { width: 18px; height: 18px; }
+.device-hero { text-align: center; margin: 6px 0 22px; }
+.device-hero svg { width: 44px; height: 44px; color: var(--muted); stroke-width: 1.5; }
+.device-hero h2 { font-size: 24px; font-weight: 600; margin: 10px 0 3px; letter-spacing: -.5px; }
+.device-hero p { margin: 0; color: var(--muted); font-size: 14px; }
+.device-detail .row .value { max-width: 64%; overflow-wrap: anywhere; white-space: normal; }
+.device-detail .row .label { white-space: normal; }
+.device-detail .note { font-size: 13px; color: var(--muted); margin: -4px 12px 18px; }
+.raw { font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 14px; color: var(--muted); }
+details { position: relative; }
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+details[open] > summary .trailing { transform: rotate(90deg); }
+.raw-link { font-size: 14px; color: var(--blue); padding: 12px 15px; }
+.status-list .row .value.error { color: var(--red); }
+.status-list .row { min-height: 46px; }
+.confirm { background: #242426; color: var(--text); border: 1px solid #414144; border-radius: 14px; width: min(310px, calc(100% - 40px)); padding: 20px 0 0; text-align: center; box-shadow: 0 16px 50px #0008; }
+.confirm::backdrop { background: #0009; }
+.confirm h2 { font-size: 17px; margin: 0 16px 6px; }
+.confirm p { font-size: 14px; margin: 0 18px 18px; color: #c5c5c9; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #454548; }
+.confirm-actions button { min-height: 46px; color: var(--blue); }
+.confirm-actions button + button { border-left: 1px solid #454548; color: var(--red); font-weight: 600; }
+@media (max-width: 350px) { main { padding-left: 10px; padding-right: 10px; } .row { gap: 8px; padding: 0 11px; } .device-row .sub { font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+:root{--background:#111113;--group:#212124;--line:#38383c;--muted:#a0a0a8;--blue:#409cff;--text:#f5f5f7}
+main{max-width:440px;padding:24px 16px max(24px,env(safe-area-inset-bottom))}
+.group{border-radius:11px;margin-bottom:12px}
+.receiver{padding:18px 16px 13px}
+.source-status{margin:0 0 10px;font-size:13px}
+.source-switch{width:184px;background:#141416;border-radius:8px}
+.thumb{border-radius:6px;background:#4b4b51}
+.source-switch button{height:37px}.source-switch svg{width:22px;height:22px}
+.now-playing{margin-top:21px;display:flex;align-items:center;gap:13px;min-width:0}
+.art{width:54px;height:54px;display:grid;place-items:center;flex:none;border-radius:8px;background:#333337;color:#a0a0a8}.art svg{width:24px;height:24px}
+.track-copy{min-width:0;flex:1}.track-title{font-size:17px;font-weight:600;letter-spacing:-.25px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.track-artist{color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.timeline{margin-top:15px}.progress{height:4px;background:#444449;border-radius:2px;overflow:hidden}.progress>div{height:100%;background:#d0d0d5;transition:width .3s linear;width:0}.times{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;margin-top:6px}
+.transport{border:0;margin:4px 0 0;padding:0;gap:30px}.transport button{height:47px}.transport .play svg{width:30px;height:30px}
+.row{min-height:51px}.row .leading{width:19px;height:19px}.row .value{font-size:13px}.device-row .sub{font-size:13px}
+.settings>details{border-top:1px solid var(--line)}.settings>details:first-child{border-top:0}.settings>details:before{display:none}.expand-body{padding:0 14px 12px}.expand-body .row{padding:0;min-height:37px;font-size:14px}.expand-body .row+.row:before{left:0}.expand-body .label{white-space:normal}.expand-body .value{max-width:60%;overflow-wrap:anywhere}.meters{display:grid;gap:8px;margin:6px 0 13px}.meter{display:grid;grid-template-columns:12px 1fr 53px;gap:9px;align-items:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.meter>span:last-child{text-align:right}.meter-track{height:6px;background:#3b3b40;border-radius:2px;overflow:hidden}.meter-track>div{height:100%;background:#72bd95;width:0;transition:width .3s linear}.small-status{font-size:13px;color:var(--muted)}.reset-inline{color:var(--red);min-height:44px;text-align:left;width:100%;font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:350px){main{padding:16px 10px}.row{gap:8px}.device-row .sub{font-size:12px}}
+
+/* Source controls and audio monitoring */
+.receiver{padding:16px 16px 12px}
+.source-status{margin-bottom:12px;font-size:14px;min-height:20px}
+.source-switch{width:100%;padding:4px;border-radius:12px;background:#151517}
+.thumb{inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:9px;background:#36363b}
+.source-switch button{height:80px;border-radius:9px}
+.source-switch svg{width:37px;height:37px}
+.source-switch button[data-action=airplay][aria-pressed=true]{color:#bf99f5}
+.source-switch button[data-action=bluetooth][aria-pressed=true]{color:#66adff}
+.source-switch[data-pairing=true] button[data-action=bluetooth] svg{animation:pair-breathe 2.2s ease-in-out infinite}
+.source-switch[data-connected=true]:not([data-pairing=true]) button[aria-pressed=true] svg{animation:signal-pulse 1s linear infinite}
+.source-switch[data-switching=airplay] button[data-action=airplay] svg{color:#bf99f5;animation:pair-breathe .6s ease-in-out infinite}
+.source-switch[data-switching=bluetooth] button[data-action=bluetooth] svg{color:#66adff;animation:pair-breathe .6s ease-in-out infinite}
+@keyframes pair-breathe{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes signal-pulse{0%,10%{opacity:1}11%,100%{opacity:.72}}
+.now-playing{margin-top:18px;gap:0}.track-copy{text-align:center}.track-title{font-size:17px}.track-artist{font-size:13px}.timeline{margin-top:13px}
+.transport{margin-top:7px;gap:28px}.transport button{width:64px;height:56px}.transport svg{width:28px;height:28px}.transport .play svg{width:35px;height:35px}
+.audio-card{padding:15px 16px 13px}.meters{gap:10px;margin:0 0 12px}.meter{grid-template-columns:14px 1fr 66px;gap:10px;font-size:12px}.meter-track{height:8px;background:#343439;border-radius:3px;position:relative}.meter-track:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(16.666% - 1px),#17171988 calc(16.666% - 1px),#17171988 16.666%);pointer-events:none}.meter-track>div{background:linear-gradient(90deg,#489b75 0%,#66c49a 72%,#d2b762 90%,#f26962 100%);background-size:var(--meter-width,100%) 100%;transition:width .18s linear;max-width:100%}.meter-scale{display:flex;justify-content:space-between;margin:-4px 76px 11px 24px;font-size:10px;color:#88888f;font-variant-numeric:tabular-nums}.stream-info{border-top:1px solid var(--line);padding-top:11px;display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.stream-info span:last-child{text-align:right}.stream-info strong{font-weight:500;color:#dddde1}.stream-info .clip{color:var(--red)}.system-overview{font-size:12px;color:var(--muted)}.preview-note{text-align:center;font-size:11px;color:#81818a;margin:16px 0 0}
+@media(prefers-reduced-motion:reduce){.source-switch svg{animation:none!important}}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+<symbol id="eqIcon" viewBox="0 0 24 24"><path d="M3 12h2l3-6 4 12 4-8 3 2h2"/></symbol><symbol id="systemIcon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></symbol><symbol id="music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3c1.7 0 3 1.3 3 3ZM21 16a3 3 0 1 1-3-3c1.7 0 3 1.3 3 3Z"/></symbol>
+<symbol id="airplay" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="butt"><path d="M11.14 39.32A20 20 0 1 1 36.86 39.32"/><path d="M14.74 35.03A14.4 14.4 0 1 1 33.26 35.03"/><path d="M18.54 30.51A8.5 8.5 0 1 1 29.46 30.51"/></g><path d="M23 29.5a1.3 1.3 0 0 1 2 0l12.8 14.6a1.2 1.2 0 0 1-.9 2H11.1a1.2 1.2 0 0 1-.9-2Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="bluetooth" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11L12 23V1l5.5 5.5-11 11"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="M11 5.4a1.1 1.1 0 0 1 1.7.9v11.4a1.1 1.1 0 0 1-1.7.9L2.5 12.9a1.1 1.1 0 0 1 0-1.8zM20.3 5.4a1.1 1.1 0 0 1 1.7.9v11.4a1.1 1.1 0 0 1-1.7.9l-8.5-5.7a1.1 1.1 0 0 1 0-1.8z"/></symbol><symbol id="next" viewBox="0 0 24 24"><use href="#prev" transform="translate(24 0) scale(-1 1)"/></symbol><symbol id="play" viewBox="0 0 24 24"><path d="M5 4.8a1.6 1.6 0 0 1 2.5-1.3l13 7.2a1.5 1.5 0 0 1 0 2.6l-13 7.2A1.6 1.6 0 0 1 5 19.2z"/></symbol><symbol id="pause" viewBox="0 0 24 24"><rect x="5" y="3.5" width="5" height="17" rx="1.4"/><rect x="14" y="3.5" width="5" height="17" rx="1.4"/></symbol><symbol id="toggle" viewBox="0 0 24 24"><path d="M3 5v14l11-7zM16 5h2v14h-2zM20 5h2v14h-2z"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol><symbol id="laptop" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="2"/><path d="M2 19h20M2 19l2-3m16 0 2 3"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5M12 7.5h.01"/></symbol><symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol><symbol id="back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol><symbol id="sliders" viewBox="0 0 24 24"><path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol><symbol id="activity" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+</svg>
+<main>
+<div id="home">
+<div class="group receiver">
+<div id="sourceStatus" class="source-status" role="status">Connecting…</div>
+<div id="sourceSwitch" class="source-switch" data-mode="unknown" role="group" aria-label="Audio source"><span class="thumb" aria-hidden="true"></span><button data-action="airplay" aria-label="AirPlay" title="AirPlay" aria-pressed="false"><svg><use href="#airplay"/></svg></button><button data-action="bluetooth" aria-label="Bluetooth" title="Bluetooth" aria-pressed="false"><svg><use href="#bluetooth"/></svg></button></div>
+<div class="now-playing"><div class="track-copy"><div id="trackTitle" class="track-title">Nothing playing</div><div id="trackArtist" class="track-artist">Waiting for audio</div></div></div>
+<div id="timeline" class="timeline" hidden><div class="progress" role="progressbar" aria-label="Track progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progressFill"></div></div><div class="times"><span id="elapsed">0:00</span><span id="duration">0:00</span></div></div>
+<div class="transport" aria-label="Playback controls"><button data-action="previous" aria-label="Previous track" title="Previous track"><svg><use href="#prev"/></svg></button><button class="play" data-action="play-pause" id="playButton" aria-label="Play or pause" title="Play or pause"><svg><use id="playIcon" href="#toggle"/></svg></button><button data-action="next" aria-label="Next track" title="Next track"><svg><use href="#next"/></svg></button></div>
+</div>
+<div id="message" class="message" role="status"></div>
+<div class="group audio-card" aria-label="Audio signal">
+<div class="meters" aria-label="Stereo output peak levels">
+<div class="meter"><span>L</span><div class="meter-track"><div id="leftBar"></div></div><span id="leftValue">N/A</span></div>
+<div class="meter"><span>R</span><div class="meter-track"><div id="rightBar"></div></div><span id="rightValue">N/A</span></div>
+</div><div class="meter-scale" aria-hidden="true"><span>−60</span><span>−40</span><span>−20</span><span>0</span></div>
+<div class="stream-info"><span><strong id="codecSummary"></strong><span id="audioSummary">Stream unavailable</span></span><span id="bitrate">PCM · N/A</span></div>
+</div>
+<div class="group" aria-label="Bluetooth devices"><div id="deviceList"></div><button id="pairButton" class="row action" data-action="pair" style="border-top:1px solid var(--line)"><svg><use href="#plus"/></svg><span class="label">Pair new device</span></button><button id="cancelPair" class="row action" data-action="cancel-pair" hidden><span class="label">Cancel pairing</span></button></div>
+<div class="group settings" aria-label="Settings">
+<a class="row" href="/gui/index.html"><svg class="leading"><use href="#sliders"/></svg><span class="label">Advanced DSP</span><span class="value" id="activeConfig"></span><svg class="trailing"><use href="#chevron"/></svg></a>
+
+<a class="row" href="/control/eq/"><svg class="leading"><use href="#eqIcon"/></svg><span class="label">Advanced EQ</span><svg class="trailing"><use href="#chevron"/></svg></a>
+<details id="systemDetails"><summary class="row"><svg class="leading"><use href="#systemIcon"/></svg><span class="label">System status</span><span id="health" class="value system-overview"></span><svg class="trailing"><use href="#chevron"/></svg></summary><div class="expand-body"><div id="systemFields"></div><div id="audioFields"></div><div class="status-list" id="serviceList"></div><details><summary class="raw-link">Raw diagnostics</summary><pre class="raw" id="rawStatus"></pre></details><button class="reset-inline" id="resetAll">Forget all Bluetooth devices</button></div></details>
+</div>
+<p class="preview-note" id="previewNote" hidden>Local preview · simulated audio and system data</p>
+</div>
+<div id="devicePage" class="device-detail" hidden><div class="detail-heading"><button class="back" data-back><svg><use href="#back"/></svg>Back</button><h1>Device details</h1></div><div class="device-hero"><svg><use id="detailIcon" href="#phone"/></svg><h2 id="deviceName"></h2><p id="deviceStatus"></p></div><div id="deviceFields" class="group"></div><div class="group"><button id="deviceConnection" class="row action"><span class="label">Connect</span></button><button id="forgetDevice" class="row danger"><span class="label">Forget this device</span></button></div><div id="deviceMessage" class="message" role="status"></div></div>
+</main>
+<dialog id="confirmDialog" class="confirm"><h2 id="confirmTitle"></h2><p id="confirmText"></p><form method="dialog" class="confirm-actions"><button value="cancel" autofocus>Cancel</button><button value="confirm">Forget</button></form></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const icons=(name,cls='')=>`<svg class="${cls}" aria-hidden="true"><use href="#${name}"/></svg>`;
+const services={camilladsp:'DSP engine','shairport-sync':'AirPlay receiver',bluealsa:'Bluetooth receiver','bluealsa-aplay':'Bluetooth playback','camilla-bt-pair':'Pairing agent'};
+let state=null,raw='',busy=false,polling=false,selected=null,view='home',deviceSignature='';
+let epoch=0,mediaReading=false,mediaPending=null,mediaEpoch=0,mediaQueue=Promise.resolve(),mediaActions=new Set(),confirmedPlaying=null,mediaReady=false,codec='',protocol='',lastMediaRequest=-Infinity;
+async function api(action,body){const res=await fetch('/control/api/'+action,{method:'POST',headers:{'X-Camilla-Control':'1',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});const data=await res.json();if(!res.ok||!data.success)throw Error(data.error||data.output||'Command failed');return data}
+function parse(text){const s={mode:'unknown',services:{},powered:false,discoverable:false,paired:[],connected:[]};let list=null;for(const line of text.split('\n').map(x=>x.trim())){let m;if(m=line.match(/^Saved mode:\s*(\w+)/))s.mode=m[1];else if(m=line.match(/^(shairport-sync|bluealsa|bluealsa-aplay|camilladsp|camilla-bt-pair)\s+(\S+)/))s.services[m[1]]=m[2];else if(m=line.match(/^(Powered|Discoverable):\s*(yes|no)/))s[m[1].toLowerCase()]=m[2]==='yes';else if(line==='Paired devices:')list=s.paired;else if(line==='Connected devices:')list=s.connected;else if(list&&(m=line.match(/^Device\s+([\da-f:]+)(?:\s+(.*))?$/i)))list.push({mac:m[1],name:m[2]||m[1]})}return s}
+function row(label,value){const e=document.createElement('div');e.className='row';const a=document.createElement('span'),b=document.createElement('span');a.className='label';b.className='value';a.textContent=label;b.textContent=value;e.append(a,b);return e}
+function note(text='',error=false){const e=$(view==='devicePage'?'deviceMessage':'message');e.textContent=text;e.className='message'+(error?' error':'')}
+function devices(){if(!state)return [];return [...new Map([...state.paired,...state.connected].map(d=>[d.mac,d])).values()].map(d=>({...d,...(state.devices||[]).find(x=>x.mac===d.mac),connected:state.connected.some(x=>x.mac===d.mac)}))}
+function show(page){view=page;for(const id of ['home','devicePage'])$(id).hidden=id!==page;window.scrollTo(0,0)}
+function render(data,force=false){const oldMode=state?.mode;const oldPlaying=state?.playing??null;$('previewNote').hidden=data.preview!==true;raw=data.output||'';state=parse(raw);state.playing=oldPlaying;state.devices=data.devices||[];if(force||oldMode!==state.mode||!mediaReady){if(oldMode!==state.mode){confirmedPlaying=null;track=null;state.playing=null}mediaEpoch++;mediaPending=null;applyMedia(data,true)}renderAudio(data);$('rawStatus').textContent=raw;const s=state;const bt=s.mode==='bluetooth';const ready=s.services.camilladsp==='active'&&(bt?s.services.bluealsa==='active'&&s.services['bluealsa-aplay']==='active'&&s.services['shairport-sync']!=='active':s.mode==='airplay'&&s.services['shairport-sync']==='active'&&s.services['bluealsa-aplay']!=='active');$('sourceStatus').textContent=!ready?'Source unavailable':bt?s.discoverable?'Pairing…':s.connected.length?s.connected[0].name+' connected':'Bluetooth ready':'AirPlay ready';$('sourceStatus').className='source-status'+(!ready?' error':'');$('sourceSwitch').dataset.mode=s.mode;$('sourceSwitch').dataset.pairing=String(s.discoverable);$('sourceSwitch').dataset.connected=String(bt?s.connected.length>0:s.playing===true);$('sourceSwitch').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.action===s.mode)));$('health').textContent=ready?(Number.isFinite(data.system?.temperature)?Math.round(data.system.temperature)+' °C':''):'Check services';$('health').className='value'+(!ready?' error-text':'');paintPlaying(s.playing);$('pairButton').hidden=s.discoverable;$('cancelPair').hidden=!s.discoverable;
+const list=$('deviceList');const items=devices();const signature=JSON.stringify(items);if(signature!==deviceSignature){deviceSignature=signature;list.replaceChildren();for(const d of items){const e=document.createElement('button');e.className='row device-row';e.innerHTML=icons(d.type==='computer'?'laptop':'phone','leading')+'<span class="label"><span class="name"></span><span class="sub"></span></span>'+icons('info','info');e.querySelector('.name').textContent=d.name;e.querySelector('.sub').textContent=d.connected?'Connected':'Not connected';e.querySelector('.sub').classList.toggle('connected',d.connected);e.setAttribute('aria-label','Details for '+d.name);e.onclick=()=>openDevice(d.mac);list.append(e)}}$('pairButton').style.borderTop=list.children.length?'1px solid var(--line)':'none';$('cancelPair').style.borderTop=list.children.length?'1px solid var(--line)':'none';const details=$('serviceList');details.replaceChildren();for(const [k,n] of Object.entries(services)){const st=s.services[k];const e=row(n,st==='active'?'Running':st==='inactive'?'Off':st||'Unknown');if(st==='failed')e.lastChild.classList.add('error');details.append(e)}if(view==='devicePage')renderDevice();buttons()}
+let track=null,receivedAt=0,trackPlaying=false;
+function clock(n){n=Math.max(0,Math.floor(n));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
+function tick(){if(!track||!Number.isFinite(track.position)||!track.duration)return;const pos=Math.min(track.duration,track.position+(trackPlaying?(performance.now()-receivedAt)/1000:0));$('elapsed').textContent=clock(pos);$('duration').textContent=clock(track.duration);const pct=100*pos/track.duration;$('progressFill').style.width=pct+'%';$('progressFill').parentElement.setAttribute('aria-valuenow',String(Math.round(pct)))}
+function formatUptime(n){n=Math.max(0,Math.floor(n));const d=Math.floor(n/86400),h=Math.floor(n%86400/3600),m=Math.floor(n%3600/60),sec=n%60;return [d?d+'d':'',d||h?h+'h':'',m+'m',sec+'s'].filter(Boolean).join(' ')}
+function paintPlaying(value){if(!state)return;state.playing=value;$('playIcon').setAttribute('href',value===null?'#toggle':value?'#pause':'#play');$('playButton').setAttribute('aria-label',value===null?'Play or pause':value?'Pause':'Play');if(state.mode==='airplay')$('sourceSwitch').dataset.connected=String(value===true)}
+function setTrackPlaying(value){if(track&&Number.isFinite(track.position)&&trackPlaying)track={...track,position:Math.min(track.duration||Infinity,track.position+(performance.now()-receivedAt)/1000)};receivedAt=performance.now();trackPlaying=value===true;paintPlaying(value);tick()}
+function applyMedia(data,force=false){if(!state||(data.mode&&data.mode!==state.mode))return;mediaReady=true;const afterCommand=!mediaPending?.acked||!Number.isFinite(data.sampledAt)||!Number.isFinite(mediaPending.after)||data.sampledAt>=mediaPending.after;const known=afterCommand&&data.playbackKnown!==false&&typeof data.playing==='boolean';const actual=known?data.playing:null;if(known)confirmedPlaying=actual;codec=data.codec||data.audio?.codec||'';protocol=data.protocol||(state.mode==='airplay'?'AirPlay':'Bluetooth A2DP');paintCodec();if(mediaPending&&!force){if(!mediaPending.acked)return;if(known&&actual===mediaPending.target){mediaPending=null;note()}else if(performance.now()<mediaPending.until){return}else{mediaPending=null;note()}}const display=known?actual:force?(typeof data.playing==='boolean'?data.playing:null):state.playing;track=data.track||null;trackPlaying=known&&actual===true;receivedAt=performance.now();paintPlaying(display);$('trackTitle').textContent=track?.title||'Nothing playing';$('trackArtist').textContent=track?.artist||'Waiting for audio';$('timeline').hidden=!(track&&Number.isFinite(track.position)&&track.duration>0);tick();if(state.mode==='bluetooth'&&Array.isArray(data.devices)){const connected=data.devices.filter(d=>d.connected).map(d=>d.mac).sort().join(',');if(connected!==state.connected.map(d=>d.mac).sort().join(','))refresh()}}
+function paintCodec(){ $('codecSummary').textContent=codec?codec+' · ':'';const value=$('sourceCodecValue');if(value)value.textContent=codec||('Not reported'+(protocol?' ('+protocol+')':'')) }
+function renderAudio(data){const a=data.audio||{},sys=data.system||{};$('activeConfig').textContent=a.config||'';$('audioSummary').textContent=a.sampleRate?(a.sampleRate/1000)+' kHz · '+(a.channels===2?'Stereo':a.channels+' ch')+(a.bitDepth?' · '+a.bitDepth+'-bit':''):'Stream unavailable';$('bitrate').textContent=Number.isFinite(a.pcmBitrate)?Math.round(a.pcmBitrate/1000).toLocaleString()+' kbps PCM':'PCM · N/A';const fields=$('audioFields'),codecRow=row('Source codec','');codecRow.lastChild.id='sourceCodecValue';fields.replaceChildren(row('PCM format',a.format||'Unavailable'),codecRow,row('DSP load',Number.isFinite(a.load)?a.load.toFixed(1)+'%':'Unavailable'),row('Clipped samples',Number.isFinite(a.clips)?String(a.clips):'Unavailable'));paintCodec();$('systemFields').replaceChildren(row('CPU temperature',Number.isFinite(sys.temperature)?sys.temperature.toFixed(1)+' °C':'Unavailable'),row('CPU usage',Number.isFinite(sys.cpu)?sys.cpu.toFixed(1)+'%':'Unavailable'),row('Memory',Number.isFinite(sys.memoryUsed)?sys.memoryUsed+' / '+sys.memoryTotal+' MiB':'Unavailable'),row('Uptime',Number.isFinite(sys.uptime)?formatUptime(sys.uptime):'Unavailable'))}
+async function pollMedia(force=false){if(!force&&performance.now()-lastMediaRequest<(mediaPending?.acked?250:1000))return;if(mediaReading||busy||!state||document.hidden||view!=='home'||(mediaPending&&!mediaPending.acked))return;mediaReading=true;lastMediaRequest=performance.now();const e=epoch,m=mediaEpoch;try{const data=await api('media');if(e===epoch&&m===mediaEpoch&&!busy)applyMedia(data)}catch(err){if(e===epoch&&m===mediaEpoch&&mediaPending?.acked&&performance.now()>=mediaPending.until){mediaPending=null;setTrackPlaying(state.playing);note()}}finally{mediaReading=false;if(e===epoch&&m!==mediaEpoch&&mediaPending?.acked)queueMicrotask(()=>pollMedia(true))}}
+function renderLevels(a){for(const ch of ['left','right']){const v=a[ch],bar=$(ch+'Bar'),track=bar.parentElement;bar.style.setProperty('--meter-width',track.clientWidth+'px');bar.style.width=Number.isFinite(v)?Math.max(0,Math.min(100,(v+60)/60*100))+'%':'0%';$(ch+'Value').textContent=Number.isFinite(v)?(v<=-72?'−∞':v.toFixed(0))+' dBFS':'N/A'}}
+let readingLevels=false;
+async function pollLevels(){if(readingLevels||busy||document.hidden||view!=='home')return;readingLevels=true;try{const data=await api('levels');if(!busy)renderLevels(data.audio||{})}catch{if(!busy)renderLevels({})}finally{readingLevels=false}}
+setInterval(pollLevels,200);setInterval(tick,250);
+function renderDevice(){const d=devices().find(d=>d.mac===selected);if(!d){selected=null;show('home');return}$('deviceName').textContent=d.name;$('deviceStatus').textContent=d.connected?'Connected':'Not connected';$('detailIcon').setAttribute('href',d.type==='computer'?'#laptop':'#phone');const f=$('deviceFields');f.replaceChildren(row('Name',d.name),row('Bluetooth address',d.mac),row('Paired',state.paired.some(x=>x.mac===d.mac)?'Yes':'No'));if(typeof d.trusted==='boolean')f.append(row('Trusted',d.trusted?'Yes':'No'));if(d.profile)f.append(row('Audio profile',d.profile));if(d.codec&&d.connected)f.append(row('Codec',d.codec));$('deviceConnection').textContent=d.connected?'Disconnect':'Connect';$('deviceConnection').dataset.operation=d.connected?'disconnect-device':'connect-device'}
+function openDevice(mac){selected=mac;show('devicePage');note();renderDevice();buttons()}
+function buttons(){document.querySelectorAll('[data-action]').forEach(b=>{const a=b.dataset.action;b.setAttribute('aria-busy',String(mediaActions.has(a)));b.disabled=busy||!state||mediaActions.has(a)||((a==='airplay'||a==='bluetooth')&&a===state.mode)||(['play-pause','previous','next'].includes(a)&&state.mode==='bluetooth'&&!state.connected.length)});for(const id of ['deviceConnection','forgetDevice','resetAll'])$(id).disabled=busy||!state}
+async function refresh(){if(busy||polling)return;polling=true;const e=epoch;try{const data=await api('status');if(e===epoch&&!busy)render(data)}catch(err){if(e===epoch&&!busy){$('sourceStatus').textContent='Device unavailable';$('sourceStatus').className='source-status error'}}finally{polling=false}}
+async function runMedia(action){if(busy||!state||mediaActions.has(action))return;const e=epoch;mediaActions.add(action);let pending=null;let command=action;if(action==='play-pause'&&state.playing!==null){pending={target:!state.playing,acked:false,until:Infinity};mediaPending=pending;mediaEpoch++;setTrackPlaying(pending.target);command=pending.target?'play':'pause'}else{mediaEpoch++}buttons();mediaQueue=mediaQueue.catch(()=>{}).then(async()=>{try{if(e!==epoch)return;const result=await api(command);if(e!==epoch)return;mediaEpoch++;if(pending&&mediaPending===pending){pending.acked=true;pending.after=result.commandCompletedAt;pending.until=performance.now()+5000}note();}catch(err){if(e===epoch){if(pending&&mediaPending===pending){mediaPending=null;setTrackPlaying(confirmedPlaying)}note(err.message,true)}}finally{mediaActions.delete(action);buttons();if(e===epoch)pollMedia(true)}});return mediaQueue}
+async function run(action,body){if(['play-pause','previous','next'].includes(action))return runMedia(action);if(busy)return;busy=true;epoch++;mediaEpoch++;mediaPending=null;mediaReady=false;buttons();if(['airplay','bluetooth','pair'].includes(action))$('sourceSwitch').dataset.switching=action==='airplay'?'airplay':'bluetooth';note(action==='airplay'||action==='bluetooth'?'Switching source…':'');try{await mediaQueue;await api(action,body);render(await api('status'),true);note()}catch(e){note(e.message,true)}finally{delete $('sourceSwitch').dataset.switching;busy=false;buttons();pollMedia()}}
+function ask(title,text){return new Promise(resolve=>{const dlg=$('confirmDialog');$('confirmTitle').textContent=title;$('confirmText').textContent=text;dlg.returnValue='cancel';dlg.addEventListener('close',()=>resolve(dlg.returnValue==='confirm'),{once:true});dlg.showModal()})}
+document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>run(b.dataset.action));document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{selected=null;show('home');note()});$('deviceConnection').onclick=()=>run($('deviceConnection').dataset.operation,{mac:selected});$('forgetDevice').onclick=async()=>{const d=devices().find(x=>x.mac===selected);if(d&&await ask('Forget '+d.name+'?','You will need to pair this device again.'))await run('forget-device',{mac:d.mac})};$('resetAll').onclick=async()=>{if(await ask('Forget all devices?','All saved Bluetooth pairings will be removed.')){await run('reset');show('home')}};buttons();refresh();setInterval(()=>{if(!document.hidden)refresh()},5000);setInterval(pollMedia,250);document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();pollMedia()}});
+</script>
+</body></html>

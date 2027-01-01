@@ -1,0 +1,17 @@
+[Unit]
+Description=CamillaGUI Web Interface
+Wants=camilladsp.service
+After=camilladsp.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=dsp
+SupplementaryGroups=audio
+WorkingDirectory=/home/dsp/camilladsp/camillagui_backend
+ExecStart=/home/dsp/camilladsp/camillagui_backend/camillagui_backend
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

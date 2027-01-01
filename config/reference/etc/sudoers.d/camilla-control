@@ -1,0 +1,14 @@
+camilla-control ALL=(root) NOPASSWD: \
+    /usr/local/bin/sourcectl airplay, \
+    /usr/local/bin/sourcectl bluetooth, \
+    /usr/local/bin/sourcectl toggle, \
+    /usr/local/bin/sourcectl pair, \
+    /usr/local/bin/sourcectl cancel-pair, \
+    /usr/local/bin/sourcectl reconnect, \
+    /usr/local/bin/sourcectl reset, \
+    /usr/local/bin/sourcectl status, \
+    /usr/local/bin/mediactl play, \
+    /usr/local/bin/mediactl pause, \
+    /usr/local/bin/mediactl toggle, \
+    /usr/local/bin/mediactl next, \
+    /usr/local/bin/mediactl previous

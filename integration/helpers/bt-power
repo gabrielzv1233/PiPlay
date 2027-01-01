@@ -1,0 +1,29 @@
+#!/bin/bash
+
+case "$1" in
+    on) desired=true ;;
+    off) desired=false ;;
+    *) exit 1 ;;
+esac
+
+deadline=$((SECONDS + 30))
+
+while (( SECONDS < deadline )); do
+    if current=$(busctl --system --timeout=2s get-property \
+        org.bluez /org/bluez/hci0 org.bluez.Adapter1 Powered 2>&1); then
+
+        if [[ "$current" == "b $desired" ]]; then
+            echo "Bluetooth power: $1"
+            exit 0
+        fi
+
+        busctl --system --timeout=2s set-property \
+            org.bluez /org/bluez/hci0 org.bluez.Adapter1 Powered b "$desired"
+    fi
+
+    sleep 1
+done
+
+echo "Bluetooth adapter failed to reach power state: $1" >&2
+echo "Last adapter response: $current" >&2
+exit 1

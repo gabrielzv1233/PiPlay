@@ -54,23 +54,34 @@ The USB path is **planned**, not a production-deployed audio source. SPI carries
 
 | Path | Purpose |
 | --- | --- |
-| [docs/](docs/README.md) | Architecture, feature tracking, wiring, services and setup |
-| [config/](config/README.md) | Sanitized external-service configuration templates, to be recovered |
-| [panel/](panel/README.md) | Main Go/web control panel source, to be imported |
-| [integration/](integration/README.md) | Pi-side source management and integration helpers |
-| [firmware/](firmware/README.md) | ESP32 bridge integration and link to its independent repository |
+| [docs/](docs/README.md) | Architecture, feature tracking, wiring, services, source recovery and setup |
+| [config/](config/README.md) | Authoritative deployable config templates and machine-specific reference snapshots |
+| [panel/](panel/README.md) | Main Go/web control panel (`cmd/piplayer`, `cmd/mock`, `internal/*`, `web/`) |
+| [integration/](integration/README.md) | Pi-side source management, media control and Bluetooth/hotspot helpers |
+| [firmware/](firmware/README.md) | ESP32 bridge integration boundary and link to its independent repository |
 | [benchmarks/](benchmarks/README.md) | I²S/SPI testing and result archives |
-| [deploy/](deploy/README.md) | Future reproducible installation/upgrade/rollback |
+| [deploy/](deploy/README.md) | Panel upgrade/rollback scripts (`deploy/panel/`); full fresh-OS installer is future work |
 
 ## Getting started
 
-There is **no supported one-command installer yet**. The eventual supported entry point is a fresh, 64-bit Raspberry Pi OS Lite image with SSH enabled, followed by a [guided manual setup](docs/setup.md). That guide is currently an **outline** and is not sufficient to reproduce the system until the source and config files are imported.
+There is **no supported one-command fresh-OS installer yet**. The eventual supported entry point is a fresh, 64-bit Raspberry Pi OS Lite image with SSH enabled, followed by a [guided manual setup](docs/setup.md). For existing Pi deployments, panel upgrade/rollback scripts live in [deploy/panel/](deploy/README.md).
+
+### Local development & build
+
+Requires Go **1.24+** (no external Go dependencies in `panel/go.mod`). From `panel/`:
+
+```bash
+go test -v ./...
+go vet ./...
+go run ./cmd/mock
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags='-s -w' -o bin/camilla-control ./cmd/piplayer
+```
 
 ## External projects
 
 PiPlay integrates [CamillaDSP](https://github.com/HEnquist/camilladsp), Shairport Sync, BlueZ, BlueALSA, CamillaGUI, NetworkManager, Avahi and nginx. We should version and document their configuration, not fork or embed their upstream code.
 
-The custom [CamCoreEQ](https://github.com/gabrielzv1233/CamCoreEQ) fork remains separate. Its Pi-specific integration source still needs consolidation.
+The custom [CamCoreEQ](https://github.com/gabrielzv1233/CamCoreEQ) fork remains separate, with its Go integration maintained under `piplayer/` in that repository.
 
 ## Naming
 
