@@ -1,0 +1,33 @@
+/dts-v1/;
+/plugin/;
+/ {
+ compatible = "brcm,bcm2711";
+ fragment@0 {
+  target = <&i2s>;
+  __overlay__ { status = "okay"; };
+ };
+ fragment@1 {
+  target-path = "/";
+  __overlay__ {
+   esp32_rx: esp32-i2s-receiver {
+    compatible = "linux,spdif-dir";
+    #sound-dai-cells = <0>;
+   };
+   esp32_card: esp32-i2s-card {
+    compatible = "simple-audio-card";
+    simple-audio-card,name = "ESP32I2S";
+    simple-audio-card,format = "i2s";
+    simple-audio-card,bitclock-master = <&codec_dai>;
+    simple-audio-card,frame-master = <&codec_dai>;
+    simple-audio-card,cpu {
+     sound-dai = <&i2s>;
+     dai-tdm-slot-num = <2>;
+     dai-tdm-slot-width = <32>;
+    };
+    codec_dai: simple-audio-card,codec {
+     sound-dai = <&esp32_rx>;
+    };
+   };
+  };
+ };
+};

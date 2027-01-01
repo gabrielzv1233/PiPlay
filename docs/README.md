@@ -8,3 +8,8 @@
 - [Hardware](hardware.md): actual ESP32-S3/Pi 3B wiring and intended USB/LED behavior.
 
 This is a documentation scaffold. It has **not** been tested as a complete fresh-device installation procedure.
+
+- [Dependencies](dependencies.md): third-party download/build policy and CamCoreEQ versioning.
+- [Pi runtime map](runtime-map.md): current and proposed paths, file ownership.
+- [Source recovery](recovery.md): metadata-only audit and safe source import workflow.
+- [ESP32 boundary](esp32-boundary.md): Pi-side responsibilities and current upstream protocol.
