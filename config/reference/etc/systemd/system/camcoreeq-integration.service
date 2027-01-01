@@ -1,0 +1,22 @@
+[Unit]
+Description=CamCoreEQ advanced equalizer
+After=network.target camilladsp.service
+
+[Service]
+Type=simple
+User=dsp
+WorkingDirectory=/opt/camcoreeq
+ExecStart=/opt/camcoreeq/camcoreeq -listen 127.0.0.1:8080 -web /opt/camcoreeq/web -data /var/lib/camcoreeq -configs /home/dsp/camilladsp/configs
+Restart=on-failure
+RestartSec=2
+StateDirectory=camcoreeq
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/dsp/camilladsp/configs /var/lib/camcoreeq
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

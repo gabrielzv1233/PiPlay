@@ -1,0 +1,1 @@
+camilla-control ALL=(root) NOPASSWD: /usr/local/lib/camilladsp/control-device.py snapshot, /usr/local/lib/camilladsp/control-device.py device-info *, /usr/local/lib/camilladsp/control-device.py connect-device *, /usr/local/lib/camilladsp/control-device.py disconnect-device *, /usr/local/lib/camilladsp/control-device.py forget-device *

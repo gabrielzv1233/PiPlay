@@ -1,0 +1,12 @@
+[Unit]
+Description=CamillaDSP Bluetooth Pairing Agent
+BindsTo=bluetooth.service bluealsa-aplay.service
+After=bluetooth.service bluealsa-aplay.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/lib/camilladsp/bt-pair.py
+RuntimeMaxSec=70
+Restart=no
+ExecStopPost=-/usr/bin/bluetoothctl discoverable off
+ExecStopPost=-/usr/bin/bluetoothctl pairable off

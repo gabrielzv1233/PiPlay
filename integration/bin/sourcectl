@@ -1,0 +1,191 @@
+#!/bin/bash
+set -Ee
+trap 'echo "sourcectl failed at line $LINENO: $BASH_COMMAND" >&2' ERR
+
+if [[ $EUID -ne 0 ]]; then
+    exec sudo "$0" "$@"
+fi
+
+exec 9>/run/camilla-source.lock
+flock -x 9
+
+export LC_ALL=C
+
+STATE=/var/lib/camilladsp/source-mode
+
+save_mode() {
+    printf '%s\n' "$1" > "$STATE.tmp"
+    mv "$STATE.tmp" "$STATE"
+}
+
+start_bluetooth() {
+    systemctl stop shairport-sync
+    /usr/local/lib/camilladsp/bt-power on
+    systemctl start bluealsa-aplay
+    save_mode bluetooth
+}
+
+paired_audio_devices() {
+    local list info mac
+    list=$(bluetoothctl devices Paired) || return 1
+
+    while read -r mac; do
+        info=$(bluetoothctl info "$mac") || return 1
+
+        if grep -qi '0000110a-0000-1000-8000-00805f9b34fb' <<< "$info"; then
+            echo "$mac"
+        fi
+    done < <(awk '/^Device / {print $2}' <<< "$list")
+}
+
+reconnect_bluetooth() {
+    sleep 3
+
+    local devices info mac
+    devices=$(paired_audio_devices) || return 1
+
+    while read -r mac; do
+        [[ -z "$mac" ]] && continue
+
+        info=$(bluetoothctl info "$mac")
+
+        if ! grep -q 'Trusted: yes' <<< "$info"; then
+            continue
+        fi
+
+        echo "Reconnecting to $mac..."
+
+        if bluetoothctl --timeout 10 connect "$mac" a2dp-source >/dev/null; then
+            echo "Bluetooth connected."
+            return 0
+        fi
+    done <<< "$devices"
+
+    echo "Waiting for Bluetooth connection."
+}
+
+case "${1:-toggle}" in
+    boot)
+        mode=$(cat "$STATE" 2>/dev/null || echo airplay)
+        [[ "$mode" == bluetooth ]] || mode=airplay
+        ;;
+
+    toggle)
+        if systemctl is-active --quiet shairport-sync; then
+            mode=bluetooth
+        else
+            mode=airplay
+        fi
+        ;;
+
+    airplay|bluetooth)
+        mode="$1"
+        ;;
+
+    reconnect)
+        if ! systemctl is-active --quiet bluealsa-aplay; then
+            echo "Bluetooth mode is not active."
+            exit 1
+        fi
+
+        reconnect_bluetooth
+        exit 0
+        ;;
+
+    pair)
+        start_bluetooth
+        systemctl restart camilla-bt-pair
+        echo "Bluetooth pairing open for 60 seconds."
+        exit 0
+        ;;
+
+    cancel-pair)
+        systemctl stop camilla-bt-pair
+
+        if bluetoothctl show | grep -q 'Powered: yes'; then
+            bluetoothctl discoverable off >/dev/null
+            bluetoothctl pairable off >/dev/null
+        fi
+
+        echo "Pairing cancelled."
+        exit 0
+        ;;
+
+    reset|reset-pairings)
+        systemctl stop camilla-bt-pair
+        /usr/bin/python3 /usr/local/lib/camilladsp/bt-pair.py reset
+
+        echo "Bluetooth audio pairings cleared."
+
+        if systemctl is-active --quiet bluealsa-aplay; then
+            systemctl start camilla-bt-pair
+            echo "New pairing window requested."
+        fi
+
+        exit 0
+        ;;
+
+    devices)
+        bluetoothctl devices Paired
+        exit 0
+        ;;
+
+    connected)
+        bluetoothctl devices Connected
+        exit 0
+        ;;
+
+    status)
+        echo "Saved mode: $(cat "$STATE" 2>/dev/null || echo airplay)"
+        echo
+
+        for service in shairport-sync bluealsa bluealsa-aplay camilladsp camilla-bt-pair; do
+            printf "%-22s %s\n" "$service" "$(systemctl is-active "$service" || true)"
+        done
+
+        echo
+        bluetoothctl show | grep -E 'Powered:|Discoverable:|Pairable:'
+
+        echo
+        echo "Paired devices:"
+        bluetoothctl devices Paired
+
+        echo
+        echo "Connected devices:"
+        bluetoothctl devices Connected
+
+        exit 0
+        ;;
+
+    *)
+        echo "Usage: sourcectl [airplay|bluetooth|toggle|reconnect|pair|cancel-pair|reset|devices|connected|status]"
+        exit 1
+        ;;
+esac
+
+case "$mode" in
+    airplay)
+        systemctl stop camilla-bt-pair
+        systemctl stop bluealsa-aplay
+        systemctl stop bluealsa
+        /usr/local/lib/camilladsp/bt-power off
+        systemctl start shairport-sync
+
+        save_mode airplay
+        echo "Switched to AirPlay."
+        ;;
+
+    bluetooth)
+        start_bluetooth
+        devices=$(paired_audio_devices)
+
+        if [[ -z "$devices" ]]; then
+            systemctl restart camilla-bt-pair
+            echo "No paired audio devices. Opening pairing."
+        else
+            reconnect_bluetooth
+        fi
+
+        echo "Switched to Bluetooth."
+        ;;
+esac
