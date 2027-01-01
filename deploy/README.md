@@ -1,7 +1,12 @@
-# Deployment (later phase)
+# Deployment scripts
 
-**No installer, deploy or rollback scripts have been implemented here.**
+A full fresh-OS installer is **not** implemented yet (tracked in issue #10).
 
-Future work: verify dependencies and Pi model, back up existing configurations, build custom components, install restricted service users/permissions, syntax-check files, apply changes selectively, validate audio/networking and support rollback.
+## Existing Panel Upgrade & Rollback Scripts (`deploy/panel/`)
 
-The immediate goal is accurate documentation and a fresh Raspberry Pi OS Lite walkthrough, not an untested one-shot installer.
+Relocated from `panel/pi/` during Batch 2/3 cleanup. These scripts require an existing `camilla-control` installation on the Raspberry Pi and are **not** a fresh installer:
+
+- `deploy/panel/install.sh` — builds `./cmd/piplayer` from `panel/`, validates `config/sudoers.d/camilla-control-device` with `visudo -cf`, backs up the running binary, template, `live-src/`, helper, and sudoers file, installs updates, restarts `camilla-control`, and probes `/control/api/status`.
+- `deploy/panel/rollback.sh` — restores a timestamped backup directory under `/opt/camilla-control/backups/TIMESTAMP` (including binary, HTML template, `live-src/`, `control-device.py`, and sudoers), validates sudoers with `visudo -c`, and restarts `camilla-control`.
+
+Both scripts support optional environment overrides (`PIPLAY_PANEL_DEST`, `PIPLAY_DEVICE_HELPER`, `PIPLAY_PANEL_SERVICE`) defaulting to the current Pi deployment paths.

@@ -1,7 +1,13 @@
-# Shairport Sync reference configuration
+# Shairport Sync configuration
 
-`shairport-sync.reference.conf` is a **recorded reference configuration**, not a validated portable template or an installer-managed file.
+`shairport-sync.conf` is the single authoritative Shairport Sync configuration template (recovered from the reference Pi running Shairport Sync 4.3.7; duplicate copy under `config/reference/` removed).
 
-The reference Pi uses AirPlay 1 with Shairport Sync 4.3.7 and 44.1 kHz S16_LE stereo playback into ALSA loopback. `/usr/local/bin/airplay-max-volume.sh` is a **PiPlay-owned helper not yet imported** and is required if enabling that `sessioncontrol` hook. The sample also includes an observed -1.7s latency offset and 0.2s desired buffer, which should not be described as generally optimal.
+Target path: `/etc/shairport-sync.conf`.
 
-Before using, recover/compare the *currently deployed* `/etc/shairport-sync.conf`, validate config with the installed Shairport Sync version, verify ALSA PCM exists, and preserve a backup. The receiver name should be configurable rather than permanently set to the reference hostname. Shairport Sync must only be active in the corresponding selected wireless mode.
+The reference Pi uses AirPlay 1 with 44.1 kHz `S16_LE` stereo playback into `hw:Loopback,0,0`. It calls `/usr/local/bin/airplay-max-volume.sh` (from `integration/bin/airplay-max-volume.sh`) via `sessioncontrol.run_this_before_play_begins`.
+
+Before installing on another device:
+- Customize `general.name` (default `"CamillaDSP"`).
+- Verify `audio_backend_latency_offset_in_seconds` (`-1.7`) and `audio_backend_buffer_desired_length_in_seconds` (`0.2`) for your audio chain.
+- Confirm the installed Shairport Sync version accepts all directives and verify `hw:Loopback,0,0` exists.
+- Back up any existing `/etc/shairport-sync.conf`.
