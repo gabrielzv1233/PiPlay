@@ -12,6 +12,7 @@
 *.log
 *.bak
 *.backup
+*.tmp
 .htpasswd
 secrets/
 private/
@@ -21,6 +22,11 @@ __pycache__/
 .venv/
 build/
 dist/
+panel/bin/
+*.exe
+camilla-control
+piplayer
+coverage.out
 *.elf
 *.bin
 *.uf2
