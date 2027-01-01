@@ -1,0 +1,34 @@
+# Sanitized NetworkManager concurrent AP template (mode 0600, root:root).
+# Install to /etc/NetworkManager/system-connections/<NAME>.nmconnection ONLY after
+# replacing <PROFILE_UUID>, <HOTSPOT_SSID>, and <WPA2_PASSPHRASE> locally.
+# Never commit populated .nmconnection files or credentials.
+#
+# Note: On single-radio Raspberry Pi 3B (CYW43430), ap0 follows the active wlan0
+# STA channel regardless of the configured channel value when both are connected.
+
+[connection]
+id=CamillaDSP-Concurrent
+uuid=<PROFILE_UUID>
+type=wifi
+autoconnect=true
+interface-name=ap0
+
+[wifi]
+band=bg
+channel=11
+mode=ap
+ssid=<HOTSPOT_SSID>
+
+[wifi-security]
+key-mgmt=wpa-psk
+proto=rsn;
+pairwise=ccmp;
+group=ccmp;
+psk=<WPA2_PASSPHRASE>
+
+[ipv4]
+address1=192.168.4.1/24
+method=shared
+
+[ipv6]
+method=disabled

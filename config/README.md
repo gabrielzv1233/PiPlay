@@ -7,7 +7,9 @@ Configurations are separated into **authoritative deployable templates** and **v
 | Repo Path | Target Path | Notes |
 | --- | --- | --- |
 | `alsa/asound.conf` | `/etc/asound.conf` | Defines `pcm.camilla_bt` routing into `hw:Loopback,0,0` (44.1 kHz, `S16_LE`, stereo) |
+| `camilladsp/default.template.yml` | `<USER_HOME>/camilladsp/configs/default.yml` | Sanitized CamillaDSP 4.1.3 default template (wireless loopback + `Headphones`, bypassed `Highpass`, 12 EQ bands) |
 | `modules-load.d/aloop.conf` | `/etc/modules-load.d/aloop.conf` | Loads `snd-aloop` at boot |
+| `networkmanager/camilladsp-hotspot.nmconnection.template` | `/etc/NetworkManager/system-connections/` (`0600`) | Sanitized concurrent AP template (no PSK/UUID; fill locally) |
 | `networkmanager/dnsmasq-shared/50-local-only.conf` | `/etc/NetworkManager/dnsmasq-shared.d/50-local-only.conf` | Suppresses DHCP gateway/DNS options on local hotspot |
 | `shairport-sync/shairport-sync.conf` | `/etc/shairport-sync.conf` | AirPlay 1 config template; review receiver `name` and latency offset before deploying |
 | `sudoers.d/camilla-control-device` | `/etc/sudoers.d/camilla-control-device` | Least-privilege allowlist for `control-device.py` (`0440`, validate with `visudo -c`) |

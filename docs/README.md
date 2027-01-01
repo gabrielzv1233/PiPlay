@@ -13,3 +13,5 @@ This is a documentation scaffold. It has **not** been tested as a complete fresh
 - [Pi runtime map](runtime-map.md): current and proposed paths, file ownership.
 - [Source recovery](recovery.md): metadata-only audit and safe source import workflow.
 - [ESP32 boundary](esp32-boundary.md): Pi-side responsibilities and current upstream protocol.
+- [Live system inventory](live-system-inventory.md): sanitized Batch 6 live Pi 3B package, unit, network, boot, and audio inventory.
+- [Baseline benchmarks](baseline-benchmarks.md): Batch 6 boot, readiness, and idle resource measurements vs Dec 16 (`#8`).

@@ -1,6 +1,6 @@
 # External services and configuration inventory
 
-This lists settings the eventual installer/manual setup will manage. **It is not yet a collection of verified configuration files.**
+This tracks settings managed by PiPlayer and verified against the live reference Raspberry Pi 3B in Batch 6 (see [live-system-inventory.md](live-system-inventory.md) and [baseline-benchmarks.md](baseline-benchmarks.md)).
 
 | Component | Settings/configuration owned by PiPlay integration |
 | --- | --- |
