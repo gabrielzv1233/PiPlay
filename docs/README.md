@@ -1,0 +1,10 @@
+# Documentation
+
+- [Architecture](architecture.md): audio paths, components and boundaries.
+- [Features](features.md): implemented, prototype and planned features.
+- [Manual setup](setup.md): intended 64-bit Raspberry Pi OS Lite workflow.
+- [External service configs](services.md): required service adjustments and recovery rules.
+- [Deployment inventory](inventory.md): source and settings to recover from the running Pi.
+- [Hardware](hardware.md): actual ESP32-S3/Pi 3B wiring and intended USB/LED behavior.
+
+This is a documentation scaffold. It has **not** been tested as a complete fresh-device installation procedure.
