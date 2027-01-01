@@ -24,8 +24,8 @@ build/
 dist/
 panel/bin/
 *.exe
-camilla-control
-piplayer
+/panel/camilla-control
+/panel/piplayer
 coverage.out
 *.elf
 *.bin
