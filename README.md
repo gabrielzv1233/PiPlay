@@ -77,3 +77,7 @@ The custom [CamCoreEQ](https://github.com/gabrielzv1233/CamCoreEQ) fork remains 
 **PiPlay** is a working name. A car-audio-focused name can be chosen later, before user-facing package names, hostname defaults or install paths are standardized. Avoid prematurely renaming the currently working Pi services.
 
 See the [feature status](docs/features.md) and [deployment inventory](docs/inventory.md) for what is working, still missing from GitHub, or planned.
+
+## Preparing for source consolidation
+
+The Pi runtime [ownership map](docs/runtime-map.md) separates PiPlay code from third-party dependencies, generated configuration and user state. [Dependency policy](docs/dependencies.md) describes how the separately maintained CamCoreEQ integration should be fetched at a pinned release rather than copied into PiPlay. [Source recovery](docs/recovery.md) includes a read-only audit script for the reference Pi, while the [ESP32 boundary](docs/esp32-boundary.md) documents the protocol without changing the actively developed firmware.
