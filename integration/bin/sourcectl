@@ -6,12 +6,13 @@ if [[ $EUID -ne 0 ]]; then
     exec sudo "$0" "$@"
 fi
 
-exec 9>/run/camilla-source.lock
+exec 9>"${PIPLAY_LOCK_FILE:-/run/camilla-source.lock}"
 flock -x 9
 
 export LC_ALL=C
 
-STATE=/var/lib/camilladsp/source-mode
+STATE="${PIPLAY_SOURCE_MODE:-/var/lib/camilladsp/source-mode}"
+HELPER_DIR="${PIPLAY_HELPER_DIR:-/usr/local/lib/camilladsp}"
 
 save_mode() {
     printf '%s\n' "$1" > "$STATE.tmp"
@@ -20,7 +21,7 @@ save_mode() {
 
 start_bluetooth() {
     systemctl stop shairport-sync
-    /usr/local/lib/camilladsp/bt-power on
+    "$HELPER_DIR/bt-power" on
     systemctl start bluealsa-aplay
     save_mode bluetooth
 }
@@ -113,7 +114,7 @@ case "${1:-toggle}" in
 
     reset|reset-pairings)
         systemctl stop camilla-bt-pair
-        /usr/bin/python3 /usr/local/lib/camilladsp/bt-pair.py reset
+        /usr/bin/python3 "$HELPER_DIR/bt-pair.py" reset
 
         echo "Bluetooth audio pairings cleared."
 
@@ -168,7 +169,7 @@ case "$mode" in
         systemctl stop camilla-bt-pair
         systemctl stop bluealsa-aplay
         systemctl stop bluealsa
-        /usr/local/lib/camilladsp/bt-power off
+        "$HELPER_DIR/bt-power" off
         systemctl start shairport-sync
 
         save_mode airplay

@@ -1,16 +1,18 @@
-package main
+package media
 
 import (
 	"encoding/json"
 	"math"
-	"os"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/gabrielzv1233/PiPlayer/panel/internal/source"
 )
 
-// A single sampler runs independently of clients. No per-browser D-Bus subprocesses.
-type mediaCache struct {
+// Cache holds the latest sampled playback metadata and position anchor.
+// A single background sampler updates it so browsers never spawn per-client D-Bus calls.
+type Cache struct {
 	sync.Mutex
 	data                                                         map[string]any
 	track                                                        map[string]any
@@ -19,20 +21,21 @@ type mediaCache struct {
 	hasPosition, advancing, hasBTPosition                        bool
 	anchor                                                       time.Time
 	observed                                                     time.Time
+	wake                                                         chan struct{}
 }
 
-var media mediaCache
-var mediaWake = make(chan struct{}, 1)
-
-func sourceMode() string {
-	b, _ := os.ReadFile("/var/lib/camilladsp/source-mode")
-	return strings.TrimSpace(string(b))
+// NewCache creates an empty media cache with a buffered sampler wake channel.
+func NewCache() *Cache {
+	return &Cache{wake: make(chan struct{}, 1)}
 }
+
 func textValue(m map[string]any, k string) string { v, _ := m[k].(string); return v }
+
 func numberValue(m map[string]any, k string) (float64, bool) {
 	v, ok := m[k].(float64)
 	return v, ok && !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0
 }
+
 func copyMap(m map[string]any) map[string]any {
 	n := make(map[string]any, len(m))
 	for k, v := range m {
@@ -40,7 +43,8 @@ func copyMap(m map[string]any) map[string]any {
 	}
 	return n
 }
-func (c *mediaCache) resetTrack() {
+
+func (c *Cache) resetTrack() {
 	c.track = nil
 	c.trackID = ""
 	c.hasPosition = false
@@ -48,7 +52,8 @@ func (c *mediaCache) resetTrack() {
 	c.advancing = false
 	c.position = 0
 }
-func (c *mediaCache) at(now time.Time) float64 {
+
+func (c *Cache) at(now time.Time) float64 {
 	n := c.position
 	if c.advancing && !c.anchor.IsZero() {
 		n += math.Max(0, now.Sub(c.anchor).Seconds())
@@ -58,7 +63,9 @@ func (c *mediaCache) at(now time.Time) float64 {
 	}
 	return n
 }
-func (c *mediaCache) update(m map[string]any, now time.Time) {
+
+// Update merges a newly sampled helper snapshot into the cache.
+func (c *Cache) Update(m map[string]any, now time.Time) {
 	c.Lock()
 	defer c.Unlock()
 	mode := textValue(m, "mode")
@@ -174,7 +181,9 @@ func (c *mediaCache) update(m map[string]any, now time.Time) {
 	c.anchor = now
 	c.advancing = known && playing && c.hasPosition
 }
-func (c *mediaCache) response(mode string, now time.Time) map[string]any {
+
+// Response returns a copy of the cached metadata for mode at timestamp now.
+func (c *Cache) Response(mode string, now time.Time) map[string]any {
 	c.Lock()
 	defer c.Unlock()
 	if mode != c.mode || c.data == nil {
@@ -198,24 +207,34 @@ func (c *mediaCache) response(mode string, now time.Time) map[string]any {
 	}
 	return m
 }
-func sampleMedia() {
+
+// SampleLoop polls the configured device helper every second (or earlier when woken).
+func (c *Cache) SampleLoop(src *source.Manager) {
+	if c.wake == nil {
+		c.wake = make(chan struct{}, 1)
+	}
 	for {
 		started := time.Now()
-		raw, e := run("/usr/local/lib/camilladsp/control-device.py", "snapshot")
+		raw, e := src.Runner.Run(src.DeviceHelper, "snapshot")
 		var m map[string]any
-		if e == nil && json.Unmarshal([]byte(raw), &m) == nil && m != nil && textValue(m, "mode") == sourceMode() {
+		if e == nil && json.Unmarshal([]byte(raw), &m) == nil && m != nil && strings.TrimSpace(textValue(m, "mode")) == src.Mode() {
 			m["sampledAt"] = started.UnixMilli()
-			media.update(m, time.Now())
+			c.Update(m, time.Now())
 		}
 		select {
-		case <-mediaWake:
+		case <-c.wake:
 		case <-time.After(time.Second):
 		}
 	}
 }
-func refreshMediaSoon() {
+
+// RefreshSoon triggers an immediate background metadata poll without blocking.
+func (c *Cache) RefreshSoon() {
+	if c.wake == nil {
+		return
+	}
 	select {
-	case mediaWake <- struct{}{}:
+	case c.wake <- struct{}{}:
 	default:
 	}
 }

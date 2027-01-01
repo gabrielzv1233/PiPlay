@@ -4,6 +4,7 @@ import json
 import sys
 import re
 import fcntl
+import os
 import subprocess
 
 BLUEZ = 'org.bluez'
@@ -50,7 +51,7 @@ def snapshot(bus):
     except dbus.DBusException:
         objs = {}
     try:
-        mode = open('/var/lib/camilladsp/source-mode').read().strip()
+        mode = open(os.environ.get('PIPLAY_SOURCE_MODE', '/var/lib/camilladsp/source-mode')).read().strip()
     except OSError:
         mode = ''
     out['mode'] = mode

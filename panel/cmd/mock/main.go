@@ -1,8 +1,8 @@
 package main
 
 import (
-	"embed"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"log"
 	"math"
@@ -11,10 +11,9 @@ import (
 	"strings"
 	"sync"
 	"time"
-)
 
-//go:embed templates/index.html
-var assets embed.FS
+	"github.com/gabrielzv1233/PiPlayer/panel/web"
+)
 
 type Device struct {
 	MAC       string `json:"mac"`
@@ -349,6 +348,9 @@ func api(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, Response{Success: true, Output: out})
 }
 func main() {
+	addr := flag.String("listen", "127.0.0.1:8081", "mock HTTP listen address")
+	flag.Parse()
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/control/api/", api)
 	mux.HandleFunc("/control/", func(w http.ResponseWriter, r *http.Request) {
@@ -360,9 +362,9 @@ func main() {
 			w.WriteHeader(405)
 			return
 		}
-		data, err := os.ReadFile("templates/index.html")
+		data, err := os.ReadFile("web/index.html")
 		if err != nil {
-			data, _ = assets.ReadFile("templates/index.html")
+			data = web.IndexHTML
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
@@ -386,6 +388,6 @@ func main() {
 		}
 		http.Redirect(w, r, "/control/", 302)
 	})
-	log.Println("Mock control panel: http://127.0.0.1:8081 (Ctrl+C to stop)")
-	log.Fatal((&http.Server{Addr: "127.0.0.1:8081", Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second}).ListenAndServe())
+	log.Printf("Mock control panel: http://%s (Ctrl+C to stop)", *addr)
+	log.Fatal((&http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second}).ListenAndServe())
 }

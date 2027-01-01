@@ -1,4 +1,4 @@
-package main
+package dsp
 
 import (
 	"bufio"
@@ -17,23 +17,34 @@ import (
 	"time"
 )
 
-type dspClient struct {
+const wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+// Client talks to a running CamillaDSP instance over its control WebSocket.
+type Client struct {
 	sync.Mutex
+	addr   string
 	conn   net.Conn
 	reader *bufio.Reader
 }
 
-var dsp dspClient
+// NewClient creates a lazy WebSocket client for addr (e.g. "127.0.0.1:1234").
+func NewClient(addr string) *Client {
+	if addr == "" {
+		addr = "127.0.0.1:1234"
+	}
+	return &Client{addr: addr}
+}
 
-func (d *dspClient) close() {
+func (d *Client) close() {
 	if d.conn != nil {
 		d.conn.Close()
 		d.conn = nil
 		d.reader = nil
 	}
 }
-func (d *dspClient) open() error {
-	c, err := net.DialTimeout("tcp", "127.0.0.1:1234", time.Second)
+
+func (d *Client) open() error {
+	c, err := net.DialTimeout("tcp", d.addr, time.Second)
 	if err != nil {
 		return err
 	}
@@ -45,7 +56,7 @@ func (d *dspClient) open() error {
 		return err
 	}
 	key := base64.StdEncoding.EncodeToString(keyBytes)
-	_, err = fmt.Fprintf(c, "GET / HTTP/1.1\r\nHost: 127.0.0.1:1234\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n", key)
+	_, err = fmt.Fprintf(c, "GET / HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n", d.addr, key)
 	if err != nil {
 		return err
 	}
@@ -53,13 +64,14 @@ func (d *dspClient) open() error {
 	if err != nil {
 		return err
 	}
-	sum := sha1.Sum([]byte(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
+	sum := sha1.Sum([]byte(key + wsGUID))
 	if res.StatusCode != 101 || !strings.EqualFold(res.Header.Get("Upgrade"), "websocket") || res.Header.Get("Sec-WebSocket-Accept") != base64.StdEncoding.EncodeToString(sum[:]) {
 		return errors.New("DSP WebSocket handshake rejected")
 	}
 	return nil
 }
-func (d *dspClient) send(op byte, p []byte) error {
+
+func (d *Client) send(op byte, p []byte) error {
 	if len(p) > 125 {
 		return errors.New("unexpected long telemetry request")
 	}
@@ -78,7 +90,8 @@ func (d *dspClient) send(op byte, p []byte) error {
 	}
 	return e
 }
-func (d *dspClient) receive() ([]byte, error) {
+
+func (d *Client) receive() ([]byte, error) {
 	var out []byte
 	started := false
 	for {
@@ -141,7 +154,9 @@ func (d *dspClient) receive() ([]byte, error) {
 		}
 	}
 }
-func (d *dspClient) query(name string, request any) (json.RawMessage, error) {
+
+// Query executes a single CamillaDSP WebSocket command and returns its Ok value.
+func (d *Client) Query(name string, request any) (json.RawMessage, error) {
 	d.Lock()
 	defer d.Unlock()
 	if d.conn == nil {
@@ -178,13 +193,16 @@ func (d *dspClient) query(name string, request any) (json.RawMessage, error) {
 	}
 	return r.Value, nil
 }
-func dspValue(name string, dest any) bool {
-	v, e := dsp.query(name, name)
+
+func (d *Client) value(name string, dest any) bool {
+	v, e := d.Query(name, name)
 	return e == nil && len(v) > 0 && string(v) != "null" && json.Unmarshal(v, dest) == nil
 }
-func levels() map[string]any {
+
+// Levels returns recent stereo playback signal peak levels in dBFS.
+func (d *Client) Levels() map[string]any {
 	a := map[string]any{}
-	v, e := dsp.query("GetPlaybackSignalPeakSince", map[string]float64{"GetPlaybackSignalPeakSince": 0.2})
+	v, e := d.Query("GetPlaybackSignalPeakSince", map[string]float64{"GetPlaybackSignalPeakSince": 0.2})
 	var peaks []float64
 	if e == nil && json.Unmarshal(v, &peaks) == nil && len(peaks) >= 2 {
 		a["left"] = peaks[0]
@@ -192,13 +210,15 @@ func levels() map[string]any {
 	}
 	return a
 }
-func audioInfo(codec string) map[string]any {
+
+// AudioInfo returns active stream format, config name, processing load, and clip count.
+func (d *Client) AudioInfo(codec string) map[string]any {
 	a := map[string]any{}
 	if codec != "" {
 		a["codec"] = codec
 	}
 	var raw string
-	if dspValue("GetConfigJson", &raw) {
+	if d.value("GetConfigJson", &raw) {
 		var c struct {
 			Title   string `json:"title"`
 			Devices struct {
@@ -216,7 +236,7 @@ func audioInfo(codec string) map[string]any {
 			a["config"] = c.Title
 			if c.Title == "" {
 				var path string
-				if dspValue("GetConfigFilePath", &path) {
+				if d.value("GetConfigFilePath", &path) {
 					parts := strings.Split(path, "/")
 					a["config"] = parts[len(parts)-1]
 				}
@@ -229,11 +249,11 @@ func audioInfo(codec string) map[string]any {
 		}
 	}
 	var load float64
-	if dspValue("GetProcessingLoad", &load) {
+	if d.value("GetProcessingLoad", &load) {
 		a["load"] = load
 	}
 	var clips int64
-	if dspValue("GetClippedSamples", &clips) {
+	if d.value("GetClippedSamples", &clips) {
 		a["clips"] = clips
 	}
 	return a
