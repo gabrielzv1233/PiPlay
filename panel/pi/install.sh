@@ -10,6 +10,7 @@ trap 'rm -rf "$BUILD"' EXIT
 command -v go >/dev/null
 sudo test -x "$DEST/camilla-control"
 sudo test -f "$DEST/templates/index.html"
+sudo test -f ../integration/helpers/control-device.py
 sudo test -f /etc/sudoers.d/camilla-control
 systemctl show camilla-control -p ExecStart --value | grep -Fq "$DEST/camilla-control"
 /usr/bin/python3 -c 'import dbus'
@@ -24,7 +25,7 @@ for f in /usr/local/lib/camilladsp/control-device.py /etc/sudoers.d/camilla-cont
 done
 printf '\nBackup: %s\n' "$BACKUP"
 
-sudo install -o root -g root -m 755 pi/device.py /usr/local/lib/camilladsp/control-device.py
+sudo install -o root -g root -m 755 ../integration/helpers/control-device.py /usr/local/lib/camilladsp/control-device.py
 sudo install -o root -g root -m 440 pi/sudoers /etc/sudoers.d/camilla-control-device
 sudo visudo -c
 sudo -u camilla-control sudo -n /usr/local/lib/camilladsp/control-device.py snapshot >/dev/null
