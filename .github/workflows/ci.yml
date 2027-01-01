@@ -1,0 +1,222 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (Go 1.24.4, ARM64 build, checks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go 1.24.4 (matches Raspberry Pi)
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.4'
+          cache-dependency-path: panel/go.mod
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Toolchain versions
+        run: |
+          go version
+          python3 --version
+          bash --version | head -n 1
+
+      - name: Go vet and tests (Linux)
+        working-directory: panel
+        run: |
+          go vet ./...
+          go test -race -v ./...
+
+      - name: Build Linux amd64 mock and production binaries
+        working-directory: panel
+        run: |
+          mkdir -p bin
+          go build -o bin/piplayer-mock ./cmd/mock
+          go build -o bin/piplayer-linux-amd64 ./cmd/piplayer
+
+      - name: Cross-compile production binary for Linux ARM64
+        working-directory: panel
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags='-s -w' -o bin/piplayer-linux-arm64 ./cmd/piplayer
+          ls -lh bin/piplayer-linux-arm64
+          sha256sum bin/piplayer-linux-arm64 | tee bin/piplayer-linux-arm64.sha256
+
+      - name: Upload ARM64 build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: piplayer-linux-arm64
+          path: |
+            panel/bin/piplayer-linux-arm64
+            panel/bin/piplayer-linux-arm64.sha256
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Python syntax checks
+        run: |
+          python3 -m py_compile \
+            integration/helpers/bt-pair.py \
+            integration/helpers/control-device.py \
+            integration/bin/mediactl
+
+      - name: Shell syntax checks
+        run: |
+          for s in \
+            integration/bin/airplay-max-volume.sh \
+            integration/bin/camilladsp-hotspot.sh \
+            integration/bin/sourcectl \
+            integration/helpers/bt-power \
+            deploy/panel/install.sh \
+            deploy/panel/rollback.sh \
+            tools/audit-pi.sh; do
+            echo "bash -n $s"
+            bash -n "$s"
+          done
+
+      - name: Executable permission audit (git index)
+        run: |
+          set -euo pipefail
+          fail=0
+          for f in \
+            integration/bin/airplay-max-volume.sh \
+            integration/bin/camilladsp-hotspot.sh \
+            integration/bin/mediactl \
+            integration/bin/sourcectl \
+            integration/helpers/bt-power \
+            integration/helpers/control-device.py \
+            deploy/panel/install.sh \
+            deploy/panel/rollback.sh \
+            tools/audit-pi.sh; do
+            mode=$(git ls-files -s -- "$f" | awk '{print $1}')
+            if [ "$mode" != "100755" ]; then
+              echo "MODE FAIL: $f is '$mode' (expected 100755)"
+              fail=1
+            else
+              echo "MODE OK:   $f ($mode)"
+            fi
+          done
+          bt_mode=$(git ls-files -s -- integration/helpers/bt-pair.py | awk '{print $1}')
+          echo "INFO:      integration/helpers/bt-pair.py ($bt_mode)"
+          exit "$fail"
+
+      - name: Validate sudoers syntax
+        run: |
+          sudo visudo -cf config/sudoers.d/camilla-control-device
+          sudo visudo -cf config/reference/etc/sudoers.d/camilla-control
+
+      - name: Validate systemd unit and drop-in definitions
+        run: |
+          set -euo pipefail
+          STAGE=$(mktemp -d)
+          trap 'rm -rf "$STAGE"' EXIT
+          cp -a config/reference/etc/systemd/system/. "$STAGE/"
+
+          # Run systemd-analyze verify against each unit file with drop-ins staged.
+          # Separate real syntax/parse/directive errors (fatal) from missing Pi-only
+          # runtime dependencies (binaries/users/devices/services absent on Ubuntu CI).
+          LOG="$STAGE/verify.log"
+          : > "$LOG"
+          for unit in "$STAGE"/*.service; do
+            echo "=== verifying $(basename "$unit") ===" | tee -a "$LOG"
+            systemd-analyze verify "$unit" 2>&1 | tee -a "$LOG" || true
+          done
+
+          # Check drop-in files explicitly by validating base syntax via Python configparser.
+          python3 - "$STAGE" "$LOG" <<'PY'
+          import configparser, pathlib, re, sys
+          stage = pathlib.Path(sys.argv[1])
+          log_text = pathlib.Path(sys.argv[2]).read_text(encoding='utf-8', errors='replace')
+          errors = []
+
+          # 1. Verify all unit and drop-in INI syntax strictly.
+          for path in sorted(stage.rglob('*')):
+              if path.is_file() and path.suffix in ('.service', '.conf'):
+                  cp = configparser.ConfigParser(interpolation=None, strict=False)
+                  cp.optionxform = str
+                  try:
+                      cp.read(path, encoding='utf-8')
+                  except Exception as exc:
+                      errors.append(f"INI parse error in {path.relative_to(stage)}: {exc}")
+                      continue
+                  if path.suffix == '.service' and ('Unit' not in cp or 'Service' not in cp):
+                      errors.append(f"Missing [Unit] or [Service] section in {path.relative_to(stage)}")
+                  if path.suffix == '.conf' and not cp.sections():
+                      errors.append(f"Empty drop-in {path.relative_to(stage)}")
+
+          # 2. Scan systemd-analyze output for real syntax/directive errors.
+          fatal_patterns = [
+              r'Unknown (section|key|lvalue)',
+              r'Missing .=.',
+              r'Invalid (assignment|syntax|setting|value)',
+              r'Failed to parse',
+              r'Syntax error',
+          ]
+          ext_dep_patterns = [
+              r'is not executable: No such file or directory',
+              r'No such file or directory',
+              r'not found',
+              r'Cannot add dependency',
+              r'Unknown user|Failed to determine user',
+          ]
+          ext_warnings = 0
+          for line in log_text.splitlines():
+              if any(re.search(p, line, re.IGNORECASE) for p in fatal_patterns):
+                  errors.append(f"systemd-analyze error: {line}")
+              elif any(re.search(p, line, re.IGNORECASE) for p in ext_dep_patterns):
+                  ext_warnings += 1
+
+          print(f"External Pi runtime dependency notices (non-fatal in CI): {ext_warnings}")
+          if errors:
+              for e in errors:
+                  print("ERROR:", e, file=sys.stderr)
+              sys.exit(1)
+          print("Systemd syntax validation passed.")
+          PY
+
+      - name: Mock server HTTP smoke test
+        working-directory: panel
+        run: |
+          set -euo pipefail
+          ./bin/piplayer-mock -listen 127.0.0.1:18081 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:18081/control/ >/dev/null 2>&1; then break; fi
+            sleep 0.25
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/control/)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18081/control/api/status)" = "403"
+          curl -fsS -X POST -H 'X-Camilla-Control: 1' http://127.0.0.1:18081/control/api/status | grep -q '"success":true'
+
+  windows:
+    name: Windows (dev compatibility)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go 1.24.4
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.4'
+          cache-dependency-path: panel/go.mod
+
+      - name: Go vet, test, and build (Windows)
+        working-directory: panel
+        run: |
+          go vet ./...
+          go test -v ./...
+          go build -o bin/piplayer-mock.exe ./cmd/mock
+          go build -o bin/piplayer.exe ./cmd/piplayer
